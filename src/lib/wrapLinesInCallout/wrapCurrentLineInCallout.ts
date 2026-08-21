@@ -1,3 +1,4 @@
+import type { CalloutToWrite } from "../../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../../pluginSettingsManager";
 import type { AutoSelectionWhenNothingSelectedMode } from "../../settings/autoSelectionModes";
 import type { CalloutHeaderParts } from "../../utils/calloutTitleUtils";
@@ -7,7 +8,6 @@ import type {
   SetSelectionAction,
 } from "../../utils/selectionUtils";
 import type { Editor, EditorPosition } from "obsidian";
-import type { CalloutID } from "obsidian-callout-manager";
 
 import {
   constructCalloutHeaderFromParts,
@@ -21,18 +21,18 @@ import { runCursorOrSelectionAction } from "../../utils/selectionUtils";
  */
 export function wrapCurrentLineInCallout({
   editor,
-  calloutID,
+  callout,
   pluginSettingsManager,
 }: {
   editor: Editor;
-  calloutID: CalloutID;
+  callout: CalloutToWrite;
   pluginSettingsManager: PluginSettingsManager;
 }): void {
   const oldCursor = editor.getCursor();
   const { line } = oldCursor;
   const oldLineText = editor.getLine(line);
   const calloutHeaderParts = getNewCalloutHeaderParts({
-    calloutID,
+    callout,
     maybeTitleFromHeading: undefined,
     pluginSettingsManager,
   });

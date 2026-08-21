@@ -1,3 +1,4 @@
+import type { CalloutToWrite } from "../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../pluginSettingsManager";
 import type { EditorRange } from "obsidian";
 
@@ -18,17 +19,17 @@ export type CalloutHeaderParts = {
 };
 
 export function makeCalloutHeader({
-  calloutID,
+  callout,
   maybeTitleFromHeading,
   pluginSettingsManager,
 }: {
-  calloutID: string;
+  callout: CalloutToWrite;
   /** The title parsed from the first selected line if it was a heading, else undefined */
   maybeTitleFromHeading: string | undefined;
   pluginSettingsManager: PluginSettingsManager;
 }): string {
   const calloutHeaderParts = getNewCalloutHeaderParts({
-    calloutID,
+    callout,
     maybeTitleFromHeading,
     pluginSettingsManager,
   });
@@ -42,19 +43,19 @@ export function makeCalloutHeader({
  * explicit title, uses the default title for the callout.
  */
 export function getNewCalloutHeaderParts({
-  calloutID,
+  callout,
   maybeTitleFromHeading,
   pluginSettingsManager,
 }: {
-  calloutID: string;
+  callout: CalloutToWrite;
   /** The title parsed from the first selected line if it was a heading, else undefined */
   maybeTitleFromHeading: string | undefined;
   pluginSettingsManager: PluginSettingsManager;
 }): CalloutHeaderParts {
-  const baseCalloutHeader = makeBaseCalloutHeader(calloutID, pluginSettingsManager);
+  const baseCalloutHeader = makeBaseCalloutHeader(callout.calloutID, pluginSettingsManager);
   const foldableSuffix = makeFoldableSuffix(pluginSettingsManager);
   const maybeTitle =
-    maybeTitleFromHeading ?? maybeMakeExplicitTitle(calloutID, pluginSettingsManager);
+    maybeTitleFromHeading ?? maybeMakeExplicitTitle(callout, pluginSettingsManager);
   return { baseCalloutHeader, foldableSuffix, maybeTitle };
 }
 
@@ -101,16 +102,23 @@ function makeFoldableSuffix(pluginSettingsManager: PluginSettingsManager): strin
 /**
  * Returns an explicit default title for the callout, if one should be used (depending on the user's
  * settings), else undefined.
+ *
+ * A provider-supplied name (only Callout Studio has one) wins over the name we'd derive from the ID,
+ * and is written even when the user prefers implicit titles: Obsidian derives the title from the ID
+ * when the header has none, so e.g. a `note` callout renamed to `Memo` would render as `Note`.
  */
 export function maybeMakeExplicitTitle(
-  calloutID: string,
+  { calloutID, maybeCalloutTitle }: CalloutToWrite,
   pluginSettingsManager: PluginSettingsManager,
 ): string | undefined {
   const shouldUseExplicitTitle = pluginSettingsManager.getSetting("shouldUseExplicitTitle");
-  if (!shouldUseExplicitTitle) {
+  if (shouldUseExplicitTitle) {
+    return maybeCalloutTitle ?? getDefaultCalloutTitle(calloutID);
+  }
+  if (maybeCalloutTitle === undefined || !isCustomTitle({ calloutID, title: maybeCalloutTitle })) {
     return undefined;
   }
-  return getDefaultCalloutTitle(calloutID);
+  return maybeCalloutTitle;
 }
 
 export function constructCalloutHeaderFromParts({
