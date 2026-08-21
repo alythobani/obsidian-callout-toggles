@@ -1,3 +1,4 @@
+import type { CalloutToWrite } from "../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../pluginSettingsManager";
 import type { Command } from "obsidian";
 import type { CalloutID } from "obsidian-callout-manager";
@@ -8,15 +9,19 @@ import { wrapLinesInCallout } from "../lib/wrapLinesInCallout/wrapLinesInCallout
 /**
  * Makes a `Wrap lines in X callout` command that wraps the current line, or selected lines if there
  * are any, in a callout of the given type (ID).
+ *
+ * The command is named after the provider's display name when there is one (only Callout Studio has
+ * one), so renaming a callout there renames the command; the ID stays ID-based so hotkeys survive.
  */
 export function makeWrapLinesInXCalloutCommand(
-  calloutID: CalloutID,
+  callout: CalloutToWrite,
   pluginSettingsManager: PluginSettingsManager,
 ): Command {
+  const { calloutID, maybeCalloutTitle } = callout;
   return {
     id: getPartialWrapLinesInXCalloutCommandID(calloutID),
-    name: `Wrap lines in ${calloutID} callout`,
-    editorCallback: (editor) => wrapLinesInCallout(editor, calloutID, pluginSettingsManager),
+    name: `Wrap lines in ${maybeCalloutTitle ?? calloutID} callout`,
+    editorCallback: (editor) => wrapLinesInCallout(editor, callout, pluginSettingsManager),
   };
 }
 
