@@ -1,5 +1,5 @@
+import type { ProvidedCallout } from "../../callouts/calloutProvider";
 import type { App, FuzzyMatch } from "obsidian";
-import type { CalloutID } from "obsidian-callout-manager";
 
 import { FuzzySuggestModal } from "obsidian";
 
@@ -7,38 +7,43 @@ import { renderCalloutSuggestionPreview } from "./renderCalloutSuggestionPreview
 
 const FUZZY_PICKER_PLACEHOLDER = "Choose a callout type";
 
-export class WrapLinesInCalloutFuzzyPicker extends FuzzySuggestModal<CalloutID> {
+export class WrapLinesInCalloutFuzzyPicker extends FuzzySuggestModal<ProvidedCallout> {
   constructor({
     app,
-    calloutIDs,
-    onChooseCalloutID,
+    callouts,
+    onChooseCallout,
   }: {
     app: App;
-    calloutIDs: readonly CalloutID[];
-    onChooseCalloutID: (calloutID: CalloutID) => void;
+    callouts: readonly ProvidedCallout[];
+    onChooseCallout: (callout: ProvidedCallout) => void;
   }) {
     super(app);
-    this.calloutIDs = calloutIDs;
-    this.onChooseCalloutID = onChooseCalloutID;
+    this.callouts = callouts;
+    this.onChooseCallout = onChooseCallout;
     this.setPlaceholder(FUZZY_PICKER_PLACEHOLDER);
   }
 
-  private calloutIDs: readonly CalloutID[];
-  private onChooseCalloutID: (calloutID: CalloutID) => void;
+  private callouts: readonly ProvidedCallout[];
+  private onChooseCallout: (callout: ProvidedCallout) => void;
 
-  getItems(): CalloutID[] {
-    return [...this.calloutIDs];
+  getItems(): ProvidedCallout[] {
+    return [...this.callouts];
   }
 
-  getItemText(calloutID: CalloutID): string {
-    return calloutID;
+  /**
+   * The text we match the user's query against. Aliases are in there so that typing e.g. `tldr`
+   * still finds the `abstract` callout, even though aliases don't get rows of their own.
+   */
+  getItemText({ calloutID, maybeCalloutTitle, aliases }: ProvidedCallout): string {
+    const searchableTerms = [maybeCalloutTitle, calloutID, ...aliases];
+    return searchableTerms.filter((term) => term !== undefined).join(" ");
   }
 
-  onChooseItem(calloutID: CalloutID): void {
-    this.onChooseCalloutID(calloutID);
+  onChooseItem(callout: ProvidedCallout): void {
+    this.onChooseCallout(callout);
   }
 
-  renderSuggestion({ item: calloutID }: FuzzyMatch<CalloutID>, el: HTMLElement): void {
-    renderCalloutSuggestionPreview({ calloutID, suggestionElement: el });
+  renderSuggestion({ item: callout }: FuzzyMatch<ProvidedCallout>, el: HTMLElement): void {
+    renderCalloutSuggestionPreview({ callout, suggestionElement: el });
   }
 }
