@@ -1,3 +1,4 @@
+import type { CalloutToWrite } from "../../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../../pluginSettingsManager";
 import type { AutoSelectionWhenTextSelectedMode } from "../../settings/autoSelectionModes";
 import type { NonEmptyStringArray } from "../../utils/arrayUtils";
@@ -12,7 +13,6 @@ import type {
   SetSelectionInCorrectDirectionAction,
 } from "../../utils/selectionUtils";
 import type { Editor, EditorPosition } from "obsidian";
-import type { CalloutID } from "obsidian-callout-manager";
 
 import { getLastElement } from "../../utils/arrayUtils";
 import {
@@ -39,7 +39,7 @@ import { getTextLines } from "../../utils/stringUtils";
  */
 export function wrapSelectedLinesInCallout(
   editor: Editor,
-  calloutID: CalloutID,
+  callout: CalloutToWrite,
   pluginSettingsManager: PluginSettingsManager,
 ): void {
   const originalCursorPositions = getCursorPositions(editor); // Save cursor positions before editing
@@ -48,7 +48,7 @@ export function wrapSelectedLinesInCallout(
   const { maybeTitleFromHeading, rawBodyLines } =
     getCalloutTitleAndBodyFromSelectedLines(selectedLines);
   const calloutHeaderParts = getNewCalloutHeaderParts({
-    calloutID,
+    callout,
     maybeTitleFromHeading,
     pluginSettingsManager,
   });

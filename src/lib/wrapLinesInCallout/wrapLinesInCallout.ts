@@ -1,6 +1,6 @@
+import type { CalloutToWrite } from "../../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../../pluginSettingsManager";
 import type { Editor } from "obsidian";
-import type { CalloutID } from "obsidian-callout-manager";
 
 import { wrapCurrentLineInCallout } from "./wrapCurrentLineInCallout";
 import { wrapSelectedLinesInCallout } from "./wrapSelectedLinesInCallout";
@@ -10,12 +10,12 @@ import { wrapSelectedLinesInCallout } from "./wrapSelectedLinesInCallout";
  */
 export function wrapLinesInCallout(
   editor: Editor,
-  calloutID: CalloutID,
+  callout: CalloutToWrite,
   pluginSettingsManager: PluginSettingsManager,
 ): void {
   if (editor.somethingSelected()) {
-    wrapSelectedLinesInCallout(editor, calloutID, pluginSettingsManager);
+    wrapSelectedLinesInCallout(editor, callout, pluginSettingsManager);
     return;
   }
-  wrapCurrentLineInCallout({ editor, calloutID, pluginSettingsManager });
+  wrapCurrentLineInCallout({ editor, callout, pluginSettingsManager });
 }

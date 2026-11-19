@@ -1,6 +1,6 @@
+import type { ProvidedCallout } from "../callouts/calloutProvider";
 import type { PluginSettingsManager } from "../pluginSettingsManager";
 import type { App, Command, Editor } from "obsidian";
-import type { CalloutID } from "obsidian-callout-manager";
 
 import { wrapLinesInCallout } from "../lib/wrapLinesInCallout/wrapLinesInCallout";
 import { WrapLinesInCalloutFuzzyPicker } from "../lib/wrapLinesInCalloutFuzzyPicker/wrapLinesInCalloutFuzzyPicker";
@@ -11,33 +11,32 @@ import { WrapLinesInCalloutFuzzyPicker } from "../lib/wrapLinesInCalloutFuzzyPic
  */
 export function makeWrapLinesInCalloutViaFuzzyPickerCommand(
   app: App,
-  getAllCalloutIDs: () => readonly CalloutID[],
+  getAllCallouts: () => readonly ProvidedCallout[],
   pluginSettingsManager: PluginSettingsManager,
 ): Command {
   return {
     id: "wrap-lines-in-callout-via-fuzzy-picker",
     name: `Wrap lines in callout...`,
     editorCallback: (editor) =>
-      openWrapLinesInCalloutFuzzyPicker({ app, editor, getAllCalloutIDs, pluginSettingsManager }),
+      openWrapLinesInCalloutFuzzyPicker({ app, editor, getAllCallouts, pluginSettingsManager }),
   };
 }
 
 function openWrapLinesInCalloutFuzzyPicker({
   app,
   editor,
-  getAllCalloutIDs,
+  getAllCallouts,
   pluginSettingsManager,
 }: {
   app: App;
   editor: Editor;
-  getAllCalloutIDs: () => readonly CalloutID[];
+  getAllCallouts: () => readonly ProvidedCallout[];
   pluginSettingsManager: PluginSettingsManager;
 }): void {
   const fuzzyPicker = new WrapLinesInCalloutFuzzyPicker({
     app,
-    calloutIDs: getAllCalloutIDs(),
-    onChooseCalloutID: (calloutID): void =>
-      wrapLinesInCallout(editor, calloutID, pluginSettingsManager),
+    callouts: getAllCallouts(),
+    onChooseCallout: (callout): void => wrapLinesInCallout(editor, callout, pluginSettingsManager),
   });
   fuzzyPicker.open();
 }

@@ -1,32 +1,33 @@
-import type { CalloutID } from "obsidian-callout-manager";
+import type { ProvidedCallout } from "../../callouts/calloutProvider";
 
 import { setIcon } from "obsidian";
 
 import { toTitleCase } from "../../utils/stringUtils";
 
 export function renderCalloutSuggestionPreview({
-  calloutID,
+  callout,
   suggestionElement,
 }: {
-  calloutID: CalloutID;
+  callout: ProvidedCallout;
   suggestionElement: HTMLElement;
 }): void {
   suggestionElement.addClass("callout-toggles-fuzzy-picker-suggestion");
   const calloutDiv = suggestionElement.createDiv({ cls: "callout" });
-  calloutDiv.setAttribute("data-callout", calloutID);
-  addTitleDivToCalloutDiv({ calloutDiv, calloutID });
+  calloutDiv.setAttribute("data-callout", callout.calloutID);
+  addTitleDivToCalloutDiv({ calloutDiv, callout });
 }
 
 function addTitleDivToCalloutDiv({
   calloutDiv,
-  calloutID,
+  callout: { calloutID, maybeCalloutTitle },
 }: {
   calloutDiv: HTMLDivElement;
-  calloutID: CalloutID;
+  callout: ProvidedCallout;
 }): void {
   const calloutTitleEl = calloutDiv.createDiv({ cls: "callout-title" });
   addIconDivToTitleDiv({ calloutTitleEl, calloutDiv });
-  calloutTitleEl.createDiv({ cls: "callout-title-inner", text: toTitleCase(calloutID) });
+  const title = maybeCalloutTitle ?? toTitleCase(calloutID);
+  calloutTitleEl.createDiv({ cls: "callout-title-inner", text: title });
 }
 
 function addIconDivToTitleDiv({

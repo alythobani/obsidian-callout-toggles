@@ -13,7 +13,7 @@ An [Obsidian plugin](https://obsidian.md/plugins?id=callout-toggles) to instantl
   - Remove a callout, turning it back into regular text
   - Switch the type of an existing callout
 - [Retains your custom titles](#retaining-custom-titles) when wrapping or removing callouts
-- [Works with your custom callout types](#custom-callout-types-callout-manager) (automatically syncs with [Callout Manager] if installed)
+- [Works with your custom callout types](#custom-callout-types) (automatically syncs with [Callout Manager] or [Callout Studio] if installed)
 - Settings for formatting, auto-selection, foldable callouts, and more
 
 ## Table of contents
@@ -30,7 +30,7 @@ An [Obsidian plugin](https://obsidian.md/plugins?id=callout-toggles) to instantl
    4. [Using the fuzzy picker](#using-the-fuzzy-picker)
    5. [Removing a callout](#removing-a-callout)
    6. [Retaining custom titles](#retaining-custom-titles)
-5. [Custom callout types (Callout Manager)](#custom-callout-types-callout-manager)
+5. [Custom callout types](#custom-callout-types)
 6. [Feedback](#feedback)
 7. [Appreciation](#appreciation)
 
@@ -94,11 +94,13 @@ Likewise, if you call `Wrap lines in X callout` on a selection whose first line 
 
 ![Retaining custom titles while switching between callout types](./readme_gifs/usage_examples/4b-custom-title-fast.gif)
 
-## Custom callout types (Callout Manager)
+## Custom callout types
 
-This plugin automatically integrates with the [Callout Manager] plugin, if you have it installed (highly recommended, it's awesome!). This means that even your custom callout types get their own `Wrap` commands.
+This plugin automatically integrates with the [Callout Manager] and [Callout Studio] plugins, if you have either installed (highly recommended, they're awesome!). This means that even your custom callout types get their own `Wrap` commands. With Callout Studio, commands are also named after the display name you gave each callout, and that name is written into the callout header so renamed callouts render correctly. If you have both plugins installed, Callout Studio takes precedence, so you don't end up with duplicate commands.
 
-If you don't have Callout Manager installed, [no worries](https://www.youtube.com/watch?v=4P-YBqVzJg0), this plugin will still work as expected with Obsidian's built-in callout types.
+Either way, you get the same list: alias types (e.g. `tldr` for `abstract`) each get their own `Wrap` command, while the fuzzy picker lists every callout once, sorted by name — type an alias and it'll still find the callout it belongs to.
+
+If you don't have either installed, [no worries](https://www.youtube.com/watch?v=4P-YBqVzJg0), this plugin will still work as expected with Obsidian's built-in callout types.
 
 ## Feedback
 
@@ -109,4 +111,5 @@ If you have any feedback or suggestions, feel free to [open an issue](https://gi
 Thanks to the creators of Obsidian, seriously an awesome note-taking app! And big thanks to [eth-p] for providing a [Callout Manager API](https://github.com/eth-p/obsidian-callout-manager/tree/master/api); so cool, and so useful for this plugin.
 
 [Callout Manager]: https://github.com/eth-p/obsidian-callout-manager/
+[Callout Studio]: https://github.com/Niv20/obsidian-plugin-callout-studio/
 [eth-p]: https://github.com/eth-p/

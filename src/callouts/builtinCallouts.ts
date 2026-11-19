@@ -5,6 +5,7 @@
  * https://help.obsidian.md/Editing+and+formatting/Callouts#Supported%20types
  */
 
+import type { CalloutProvider, ProvidedCallout } from "./calloutProvider";
 import type { CalloutID } from "obsidian-callout-manager";
 
 type BuiltinCallout = {
@@ -31,7 +32,33 @@ const builtinCallouts: readonly BuiltinCallout[] = [
   { id: "quote", aliases: ["cite"] },
 ];
 
-export const BUILTIN_CALLOUT_IDS: CalloutID[] = builtinCallouts.flatMap((builtinCallout) => [
-  builtinCallout.id,
-  ...builtinCallout.aliases,
-]);
+/**
+ * The aliases of each built-in callout, keyed by its ID, e.g. `abstract` → `["summary", "tldr"]`.
+ */
+export const BUILTIN_CALLOUT_ALIASES_BY_ID: ReadonlyMap<CalloutID, readonly CalloutID[]> = new Map(
+  builtinCallouts.map(({ id, aliases }) => [id, aliases]),
+);
+
+/**
+ * The ID each built-in alias is an alias of, e.g. `tldr` → `abstract`. Lets us fold aliases back
+ * into their callout when a provider reports them as callouts of their own (Callout Manager does).
+ */
+export const BUILTIN_CALLOUT_IDS_BY_ALIAS: ReadonlyMap<CalloutID, CalloutID> = new Map(
+  builtinCallouts.flatMap(({ id, aliases }): [CalloutID, CalloutID][] =>
+    aliases.map((alias) => [alias, id]),
+  ),
+);
+
+const BUILTIN_PROVIDED_CALLOUTS: readonly ProvidedCallout[] = builtinCallouts.map(
+  ({ id, aliases }) => ({ calloutID: id, maybeCalloutTitle: undefined, aliases }),
+);
+
+/**
+ * The fallback callout provider, used when neither Callout Studio nor Callout Manager is installed.
+ * Obsidian's built-in callouts never change, so there's nothing to listen for or clean up.
+ */
+export const BUILTIN_CALLOUT_PROVIDER: CalloutProvider = {
+  getCallouts: () => BUILTIN_PROVIDED_CALLOUTS,
+  onChange: () => undefined,
+  dispose: () => undefined,
+};

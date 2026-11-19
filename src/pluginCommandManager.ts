@@ -1,13 +1,15 @@
-import type { CalloutManagerOwnedHandle } from "./callouts/calloutManager";
+import type { CalloutProvider, CalloutToWrite, ProvidedCallout } from "./callouts/calloutProvider";
 import type { PluginSettingsManager } from "./pluginSettingsManager";
 import type { Command, Plugin } from "obsidian";
 import type { CalloutID } from "obsidian-callout-manager";
 
-import { BUILTIN_CALLOUT_IDS } from "./callouts/builtinCallouts";
+import { BUILTIN_CALLOUT_PROVIDER } from "./callouts/builtinCallouts";
 import {
-  getCalloutIDsFromCalloutManager,
-  getCalloutManagerAPIHandleIfInstalled,
-} from "./callouts/calloutManager";
+  expandCalloutAliases,
+  getCalloutSignature,
+  getCalloutsSignature,
+  resolveCalloutProvider,
+} from "./callouts/calloutProvider";
 import { makeRemoveCalloutFromSelectedLinesCommand } from "./commands/removeCallout";
 import { makeWrapLinesInCalloutViaFuzzyPickerCommand } from "./commands/wrapLinesInCalloutViaFuzzyPicker";
 import {
@@ -17,9 +19,10 @@ import {
 import { filterOutElements } from "./utils/arrayUtils";
 
 export class PluginCommandManager {
-  calloutManager?: CalloutManagerOwnedHandle;
-  addedCommandCalloutIDsSet = new Set<CalloutID>();
-  onCalloutManagerChange = this.resyncCalloutCommands.bind(this);
+  calloutProvider: CalloutProvider = BUILTIN_CALLOUT_PROVIDER;
+  addedCommandSignaturesByCalloutID = new Map<CalloutID, string>();
+  lastCalloutsSignature: string | undefined = undefined;
+  onCalloutsChange = this.resyncCalloutCommands.bind(this);
 
   constructor(
     private plugin: Plugin,
@@ -27,46 +30,51 @@ export class PluginCommandManager {
   ) {}
 
   public onPluginUnload(): void {
-    if (this.calloutManager === undefined) {
-      return;
-    }
-    this.calloutManager.off("change", this.onCalloutManagerChange);
+    this.calloutProvider.dispose();
   }
 
   public async setupCommands(): Promise<void> {
-    await this.setupCalloutManagerIfInstalled();
+    await this.setupCalloutProvider();
     this.addAllCommands();
   }
 
-  private async setupCalloutManagerIfInstalled(): Promise<void> {
-    const maybeAPIHandle = await getCalloutManagerAPIHandleIfInstalled(this.plugin);
-    if (maybeAPIHandle === undefined) {
-      return;
-    }
-    this.calloutManager = maybeAPIHandle;
-    this.calloutManager.on("change", this.onCalloutManagerChange);
+  private async setupCalloutProvider(): Promise<void> {
+    this.calloutProvider = await resolveCalloutProvider(this.plugin);
+    this.calloutProvider.onChange(this.onCalloutsChange);
   }
 
+  /** Bails out when nothing we render has moved, since a change event isn't a precise signal. */
   private resyncCalloutCommands(): void {
-    const allCalloutIDs = this.getAllCalloutIDs();
-    this.removeOutdatedWrapLinesInXCalloutCommands(allCalloutIDs);
-    this.addMissingCalloutCommands(allCalloutIDs);
+    const calloutsToCommand = this.getCalloutsToCommand();
+    const calloutsSignature = getCalloutsSignature(calloutsToCommand);
+    if (calloutsSignature === this.lastCalloutsSignature) {
+      return;
+    }
+    this.lastCalloutsSignature = calloutsSignature;
+    this.removeOutdatedWrapLinesInXCalloutCommands(calloutsToCommand);
+    this.addChangedCalloutCommands(calloutsToCommand);
   }
 
   /**
-   * Returns all available Obsidian callout IDs. Uses the Callout Manager plugin API if available;
-   * otherwise uses a hard-coded list of built-in callout IDs.
+   * Returns every callout we give a `Wrap lines in X callout` command: each available callout, plus
+   * each of its aliases, since `> [!tldr]` is as writable as `> [!abstract]`.
    */
-  private getAllCalloutIDs(): readonly CalloutID[] {
-    if (this.calloutManager === undefined) {
-      return BUILTIN_CALLOUT_IDS;
-    }
-    return getCalloutIDsFromCalloutManager(this.calloutManager);
+  private getCalloutsToCommand(): readonly CalloutToWrite[] {
+    return expandCalloutAliases(this.getAllCallouts());
   }
 
-  private removeOutdatedWrapLinesInXCalloutCommands(newCalloutIDs: readonly CalloutID[]): void {
-    const existingCommandCalloutIDs = Array.from(this.addedCommandCalloutIDsSet);
-    const newCalloutIDsSet = new Set(newCalloutIDs);
+  /**
+   * Returns all available Obsidian callouts, from whichever provider won: Callout Studio, Callout
+   * Manager, or our hard-coded list of built-in callouts. One entry per callout, with its aliases
+   * attached rather than listed separately, which is what the fuzzy picker shows.
+   */
+  private getAllCallouts(): readonly ProvidedCallout[] {
+    return this.calloutProvider.getCallouts();
+  }
+
+  private removeOutdatedWrapLinesInXCalloutCommands(newCallouts: readonly CalloutToWrite[]): void {
+    const existingCommandCalloutIDs = Array.from(this.addedCommandSignaturesByCalloutID.keys());
+    const newCalloutIDsSet = new Set(newCallouts.map(({ calloutID }) => calloutID));
     const outdatedCalloutIDs = filterOutElements(existingCommandCalloutIDs, newCalloutIDsSet);
     outdatedCalloutIDs.forEach((calloutID) => this.removeWrapLinesInXCalloutCommand(calloutID));
   }
@@ -75,12 +83,20 @@ export class PluginCommandManager {
     const pluginID = this.plugin.manifest.id;
     const fullCommandID = getFullWrapLinesInXCalloutCommandID({ pluginID, calloutID });
     this.removeCommand({ fullCommandID });
-    this.addedCommandCalloutIDsSet.delete(calloutID);
+    this.addedCommandSignaturesByCalloutID.delete(calloutID);
   }
 
-  private addMissingCalloutCommands(newCalloutIDs: readonly CalloutID[]): void {
-    const missingCalloutIDs = filterOutElements(newCalloutIDs, this.addedCommandCalloutIDsSet);
-    missingCalloutIDs.forEach((calloutID) => this.addWrapLinesInXCalloutCommand(calloutID));
+  /**
+   * Adds a command for each new callout, and re-adds one for each callout whose display name
+   * changed. Re-adding a command with the same ID replaces it in place, so hotkeys are preserved.
+   */
+  private addChangedCalloutCommands(newCallouts: readonly CalloutToWrite[]): void {
+    const changedCallouts = newCallouts.filter(
+      (callout) =>
+        this.addedCommandSignaturesByCalloutID.get(callout.calloutID) !==
+        getCalloutSignature(callout),
+    );
+    changedCallouts.forEach((callout) => this.addWrapLinesInXCalloutCommand(callout));
   }
 
   private addAllCommands(): void {
@@ -92,24 +108,25 @@ export class PluginCommandManager {
   private addWrapLinesInCalloutViaFuzzyPickerCommand(): void {
     const wrapLinesInCalloutViaFuzzyPickerCommand = makeWrapLinesInCalloutViaFuzzyPickerCommand(
       this.plugin.app,
-      this.getAllCalloutIDs.bind(this),
+      this.getAllCallouts.bind(this),
       this.pluginSettingsManager,
     );
     this.addCommand(wrapLinesInCalloutViaFuzzyPickerCommand);
   }
 
   private addAllWrapLinesInXCalloutCommands(): void {
-    const allCalloutIDs = this.getAllCalloutIDs();
-    allCalloutIDs.forEach((calloutID) => this.addWrapLinesInXCalloutCommand(calloutID));
+    const calloutsToCommand = this.getCalloutsToCommand();
+    this.lastCalloutsSignature = getCalloutsSignature(calloutsToCommand);
+    calloutsToCommand.forEach((callout) => this.addWrapLinesInXCalloutCommand(callout));
   }
 
-  private addWrapLinesInXCalloutCommand(calloutID: CalloutID): void {
+  private addWrapLinesInXCalloutCommand(callout: CalloutToWrite): void {
     const wrapLinesInXCalloutCommand = makeWrapLinesInXCalloutCommand(
-      calloutID,
+      callout,
       this.pluginSettingsManager,
     );
     this.addCommand(wrapLinesInXCalloutCommand);
-    this.addedCommandCalloutIDsSet.add(calloutID);
+    this.addedCommandSignaturesByCalloutID.set(callout.calloutID, getCalloutSignature(callout));
   }
 
   private addCommand(command: Command): void {
